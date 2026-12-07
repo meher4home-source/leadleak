@@ -13,45 +13,47 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Strategist</title>
 <style>
-  :root { --bg:#0d0e12; --side:#12141a; --card:#181b24; --me:#27345f; --txt:#e8e9ee; --mut:#8a8fa3; --acc:#c9a44c; --line:#22263a; }
+  :root { --bg:#0d0e12; --side:#12141a; --card:#181b24; --me:#27345f; --txt:#e8e9ee; --mut:#8a8fa3; --acc:#c9a44c; --line:#22263a; --bad:#e5707a; --ok:#6fcf97; }
   * { box-sizing:border-box; }
-  html,body { height:100%; margin:0; }
-  body { height:100vh; height:100dvh; }
-  body { background:var(--bg); color:var(--txt); font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; display:flex; }
-  #side { width:250px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
-  #side .top { padding:14px; display:flex; flex-direction:column; gap:8px; }
+  html,body { margin:0; height:100%; }
+  body { height:100vh; height:100dvh; background:var(--bg); color:var(--txt); font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; display:flex; }
+  #side { width:250px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; padding-top:env(safe-area-inset-top); }
+  #side .top { padding:12px; display:flex; flex-direction:column; gap:8px; }
   #side b.logo { color:var(--acc); letter-spacing:2px; }
   #list { flex:1; overflow-y:auto; padding:0 8px 8px; }
   .it { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; gap:6px; color:var(--mut); font-size:14px; }
   .it span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .it:hover, .it.on { background:var(--card); color:var(--txt); }
-  .it i { font-style:normal; opacity:.5; } .it i:hover { opacity:1; }
+  .it i { font-style:normal; opacity:.5; padding:0 4px; } .it i:hover { opacity:1; }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; }
   #tools { padding:calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  select, input, textarea { font-size:16px; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; }
-  button { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; }
+  select, input, textarea { font-size:16px; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-family:inherit; }
+  button, .fbtn { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; min-height:38px; text-align:center; }
   button.pri { background:var(--acc); color:#111; border:0; font-weight:600; }
   button:disabled { opacity:.5; cursor:default; }
   #mindsBtn { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #log { flex:1; overflow-y:auto; padding:18px 14px; display:flex; flex-direction:column; gap:12px; }
+  #log { flex:1; overflow-y:auto; padding:18px 14px; display:flex; flex-direction:column; gap:12px; -webkit-overflow-scrolling:touch; }
   .m { max-width:min(820px,94%); padding:10px 14px; border-radius:12px; white-space:pre-wrap; word-wrap:break-word; }
   .u { align-self:flex-end; background:var(--me); }
   .a { align-self:flex-start; background:var(--card); }
+  .a.err { border:1px solid var(--bad); color:var(--bad); }
   .a h3, .a h4 { margin:8px 0 2px; color:var(--acc); font-size:15px; }
   .a code { background:#0d0f15; padding:1px 5px; border-radius:4px; }
   .m img { max-width:240px; border-radius:8px; display:block; margin-bottom:6px; }
   .hint { color:var(--mut); text-align:center; margin:auto; max-width:520px; }
   #pv { padding:0 14px 4px; color:var(--mut); font-size:13px; display:none; }
   #bar { display:flex; gap:8px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); align-items:flex-end; }
-  #inp { flex:1; resize:none; max-height:160px; }
+  #inp { flex:1; resize:none; max-height:160px; min-width:0; }
   #bg { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:9; }
   .modal { background:var(--side); border:1px solid var(--line); border-radius:12px; padding:18px; width:min(480px,92vw); max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
   .modal label { color:var(--mut); font-size:13px; } .modal input, .modal select { width:100%; }
   .chk { display:flex; gap:8px; align-items:flex-start; padding:5px 0; font-size:14px; } .chk small { color:var(--mut); display:block; }
+  .chk input { width:auto; margin-top:4px; }
+  #st { font-size:13px; min-height:18px; white-space:pre-wrap; }
   #menu { display:none; }
   @media (max-width:760px) {
-    #side { position:fixed; left:-260px; top:0; bottom:0; z-index:5; transition:.2s; width:250px; } #side.open { left:0; box-shadow:0 0 0 100vmax #0009; } #side { padding-top:env(safe-area-inset-top); }
-    button, select { min-height:40px; }
+    #side { position:fixed; left:-260px; top:0; bottom:0; z-index:5; transition:left .2s; width:250px; }
+    #side.open { left:0; box-shadow:0 0 0 100vmax #0009; }
     #menu { display:inline-block; }
   }
 </style>
@@ -60,7 +62,12 @@
 <aside id="side">
   <div class="top"><b class="logo">STRATEGIST</b><button class="pri" onclick="newChat()">+ New chat</button></div>
   <div id="list"></div>
-  <div class="top"><button onclick="openSettings()">⚙ Settings</button><button onclick="exportChat()">⬇ Export chat</button><button onclick="backupAll()">💾 Backup (all)</button><label style="cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;text-align:center">♻ Restore<input type="file" accept=".json" hidden onchange="restoreAll(event)"></label></div>
+  <div class="top">
+    <button onclick="openSettings()">⚙ Settings / API key</button>
+    <button onclick="exportChat()">⬇ Export chat</button>
+    <button onclick="backupAll()">💾 Backup (all)</button>
+    <label class="fbtn">♻ Restore<input type="file" accept=".json" hidden onchange="restoreAll(event)"></label>
+  </div>
 </aside>
 <div id="main">
   <div id="tools">
@@ -68,22 +75,30 @@
     <button id="mindsBtn" onclick="openMinds()">Minds: Council</button>
     <select id="domain" onchange="saveState()"></select>
     <select id="depth" onchange="saveState()">
-      <option value="short">Short</option><option value="normal" selected>Normal</option><option value="deep">Deep plan</option>
+      <option value="short">Short</option><option value="normal">Normal</option><option value="deep">Deep plan</option>
     </select>
   </div>
   <div id="log"></div>
   <div id="pv"></div>
   <div id="bar">
-    <label class="" style="cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px">📎<input id="file" type="file" accept="image/*" hidden></label>
+    <label class="fbtn" title="Photo">📎<input id="file" type="file" accept="image/*" hidden></label>
     <textarea id="inp" rows="1" placeholder="Situation likho: kaun hai saamne, tum kya chahte ho, ab tak kya hua..."></textarea>
     <button class="pri" id="send">Send</button>
     <button id="stop" style="display:none">Stop</button>
   </div>
 </div>
-
 <div id="bg"><div class="modal" id="modal"></div></div>
 
 <script>
+// ============================================================
+//  API KEY: dono me se koi ek tarika use karo.
+//  1) Yahan quotes ke andar paste karo  ->  const API_KEY = "AIzaSy...";
+//  2) Ya khali chhodo aur app ki Settings me paste karo.
+//  (Yahan jo key hogi wo Settings wali se upar chalegi.)
+// ============================================================
+const API_KEY = "";
+// ============================================================
+
 const MINDS = [
  ['machiavelli','Machiavelli','The Prince, Discourses: power, fear vs love, appearances, virtù'],
  ['chanakya','Chanakya','Arthashastra, Niti: saam-daam-dand-bhed, statecraft, spies, timing'],
@@ -119,21 +134,26 @@ HARD LIMITS (one-line "no", then give the legitimate route to the same goal): co
 
 STYLE: Reply in the user's language (Hinglish default). Direct, sharp, no filler, no moralizing. Format: **Read** -> **Their levers** -> **Your move** -> **Exact words** -> **Risk / Plan B**.`;
 
-// ====== YAHAN APNI GEMINI KEY PASTE KARO (quotes ke andar) ======
-const API_KEY = "AQ.Ab8RN6IP95G34BfDdxSmt2pHCtLZ6Wx7Y_0XkDvvTYcevDVdfA";
-// =================================================================
-let S = load();
-if (API_KEY) { S.key = API_KEY; S.provider = 'gemini'; }
-function load() {
-  try { const s = JSON.parse(localStorage.getItem('strat_v1')); if (s && s.chats) return s; } catch (e) {}
-  return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:'gemini', key:'', model:'gemini-2.5-flash', ollamaModel:'llama3.1', ollamaUrl:'http://localhost:11434' };
-}
-function persist() {
-  try { localStorage.setItem('strat_v1', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v)); }
-  catch (e) { alert('Storage full: delete old chats.'); }
-}
 const $ = id => document.getElementById(id);
 const log = $('log'), inp = $('inp'), send = $('send'), stopB = $('stop');
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+
+function defaults() {
+  return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:'gemini', key:'', model:'gemini-2.5-flash', ollamaModel:'llama3.1', ollamaUrl:'http://localhost:11434' };
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem('strat_v1')); if (s && Array.isArray(s.chats)) return Object.assign(defaults(), s); } catch (e) {}
+  return defaults();
+}
+let S = load();
+function persist() {
+  try { localStorage.setItem('strat_v1', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v)); }
+  catch (e) { alert('Browser storage full ya blocked hai. Purani chats delete karo.'); }
+}
+function clean(k) { return String(k || '').replace(/["'`\s\u200b]/g, ''); }
+function getKey() { return clean(API_KEY) || clean(S.key); }
+function keyLooksOk(k) { return /^AIza[0-9A-Za-z_\-]{30,}$/.test(k); }
+
 let pending = null, ctrl = null;
 
 $('domain').innerHTML = DOMAINS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
@@ -142,10 +162,10 @@ function saveState() { S.domain = +$('domain').value; S.depth = $('depth').value
 
 function cur() { return S.chats.find(c => c.id === S.cur); }
 function newChat() { const c = { id:Date.now(), title:'New chat', msgs:[] }; S.chats.unshift(c); S.cur = c.id; persist(); render(); $('side').classList.remove('open'); }
-function delChat(id, e) { e.stopPropagation(); S.chats = S.chats.filter(c => c.id !== id); if (S.cur === id) S.cur = S.chats[0]?.id || null; persist(); render(); }
+function delChat(id, e) { e.stopPropagation(); S.chats = S.chats.filter(c => c.id !== id); if (S.cur === id) S.cur = S.chats[0] ? S.chats[0].id : null; persist(); render(); }
 function pick(id) { S.cur = id; persist(); render(); $('side').classList.remove('open'); }
 
-function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function md(s) {
   s = esc(s);
   s = s.replace(/```([\s\S]*?)```/g, (m, c) => '<code>' + c.trim() + '</code>');
@@ -157,7 +177,7 @@ function bubble(m) {
   const d = document.createElement('div'); d.className = 'm ' + (m.role === 'user' ? 'u' : 'a');
   if (m.img) { const i = document.createElement('img'); i.src = 'data:image/jpeg;base64,' + m.img; d.appendChild(i); }
   const t = document.createElement('div'); t.innerHTML = m.role === 'user' ? esc(m.text) : md(m.text); d.appendChild(t);
-  log.appendChild(d); return t;
+  log.appendChild(d); return d;
 }
 function render() {
   $('list').innerHTML = S.chats.map(c => `<div class="it ${c.id === S.cur ? 'on' : ''}" onclick="pick(${c.id})"><span>${esc(c.title)}</span><i onclick="delChat(${c.id},event)">✕</i></div>`).join('');
@@ -171,9 +191,8 @@ function render() {
 
 function systemPrompt() {
   const act = S.minds.length ? MINDS.filter(m => S.minds.includes(m[0])) : MINDS;
-  const depth = { short:'Keep it under 150 words.', normal:'Be concise and complete.', deep:'Give a detailed multi-step plan with scripts for each step.' }[S.depth];
-  return BASE + '\n\nACTIVE MINDS:\n' + act.map(m => `- ${m[1]}: ${m[2]}`).join('\n') +
-    `\n\nDOMAIN FOCUS: ${DOMAINS[S.domain]}\nDEPTH: ${depth}`;
+  const depth = { short:'Keep it under 150 words.', normal:'Be concise and complete.', deep:'Give a detailed multi-step plan with scripts for each step.' }[S.depth] || '';
+  return BASE + '\n\nACTIVE MINDS:\n' + act.map(m => `- ${m[1]}: ${m[2]}`).join('\n') + `\n\nDOMAIN FOCUS: ${DOMAINS[S.domain]}\nDEPTH: ${depth}`;
 }
 
 $('file').onchange = e => {
@@ -181,78 +200,116 @@ $('file').onchange = e => {
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => {
     const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     pending = c.toDataURL('image/jpeg', .82).split(',')[1]; $('pv').style.display = 'block'; $('pv').textContent = '📷 Photo attached'; URL.revokeObjectURL(url);
   };
+  img.onerror = () => alert('Ye image open nahi hui.');
   img.src = url; e.target.value = '';
 };
 
+function friendlyErr(msg, status) {
+  msg = msg || ('HTTP ' + status);
+  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(msg))
+    return 'API key galat hai.\n1) aistudio.google.com/apikey pe nayi key banao.\n2) Poori key copy karo (AIza se shuru), koi extra text ya quote nahi.\n3) Settings me paste karke "Test key" dabao.\n(Google ka message: ' + msg + ')';
+  if (status === 429) return 'Free limit khatam. 1-2 minute ruk ke try karo. (' + msg + ')';
+  if (status === 403) return 'Key ko permission nahi mili ya region/restriction hai. Nayi key banao. (' + msg + ')';
+  if (status === 404) return 'Model nahi mila. Settings me "Test key" dabao, wo sahi model khud chun lega. (' + msg + ')';
+  if (status === 400) return 'Request galat gayi: ' + msg;
+  return msg;
+}
+
+async function listModels(key) {
+  let r;
+  try { r = await fetch(API + '/models?pageSize=200', { headers:{ 'x-goog-api-key':key } }); }
+  catch (e) { throw new Error('Internet/network problem. Connection check karo.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const err = new Error(friendlyErr(j.error && j.error.message, r.status)); err.status = r.status; throw err; }
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name)).map(m => m.name.replace('models/', ''));
+}
+function pickModel(list) {
+  for (const p of ['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite','gemini-2.0-flash']) if (list.includes(p)) return p;
+  return list.find(x => /flash/.test(x) && !/image|tts|live|thinking|exp|preview/.test(x)) || list[0];
+}
+
 async function go() {
   const text = inp.value.trim(); if (!text && !pending) return;
-  if (S.provider === 'gemini' && !S.key) return openSettings();
+  if (S.provider === 'gemini' && !getKey()) return openSettings();
   if (!cur()) newChat();
   const c = cur(), img = pending; pending = null; $('pv').style.display = 'none'; inp.value = ''; inp.style.height = 'auto';
   if (!c.msgs.length) c.title = (text || 'Photo').slice(0, 40);
   c.msgs.push({ role:'user', text:text || '(photo)', img }); persist(); render();
-  const ai = { role:'assistant', text:'' }, el = bubble(ai); el.textContent = '...';
+  const ai = { role:'assistant', text:'' }, box = bubble(ai), el = box.firstChild;
+  el.textContent = '...';
   send.disabled = true; stopB.style.display = 'inline-block'; ctrl = new AbortController();
+  const upd = t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; };
+  let failed = false;
   try {
     const hist = c.msgs.slice(-24);
-    await (S.provider === 'gemini' ? streamGemini(hist, t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; })
-                                  : streamOllama(hist, t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; }));
-    if (!ai.text) ai.text = '(empty reply — try rephrasing)'; el.innerHTML = md(ai.text);
+    if (S.provider === 'gemini') await streamGemini(hist, upd, true); else await streamOllama(hist, upd);
+    if (!ai.text) { failed = true; ai.text = 'Khali jawab aaya (shayad Gemini ne block kiya). Sawal thoda alag likh ke try karo.'; }
   } catch (e) {
     if (e.name === 'AbortError') { ai.text = (ai.text || '') + ' [stopped]'; }
-    else { ai.text = 'Error: ' + e.message; }
-    el.innerHTML = md(ai.text);
+    else { failed = true; ai.text = e.message || String(e); }
   }
-  if (ai.text && !ai.text.startsWith('Error:')) c.msgs.push(ai); else c.msgs.pop();
-  persist(); send.disabled = false; stopB.style.display = 'none';
+  if (failed) {
+    box.className = 'm a err'; el.textContent = ai.text;
+    c.msgs.pop(); inp.value = text; persist();   // message wapas input me, dobara bhej sakte ho
+  } else {
+    el.innerHTML = md(ai.text); c.msgs.push(ai); persist();
+  }
+  send.disabled = false; stopB.style.display = 'none';
 }
 
-async function streamGemini(hist, onText) {
-  const contents = hist.map(m => ({ role:m.role === 'assistant' ? 'model' : 'user',
-    parts:[{ text:m.text }, ...(m.img ? [{ inlineData:{ mimeType:'image/jpeg', data:m.img } }] : [])] }));
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.model)}:streamGenerateContent?alt=sse`, {
-    method:'POST', signal:ctrl.signal,
-    headers:{ 'Content-Type':'application/json', 'x-goog-api-key':S.key },
-    body:JSON.stringify({ systemInstruction:{ parts:[{ text:systemPrompt() }] }, contents, generationConfig:{ temperature:.8, maxOutputTokens:4096 } })
-  });
-  if (!r.ok) {
-    let msg = r.status + ''; try { msg = (await r.json()).error.message; } catch (e) {}
-    if (r.status === 429) msg = 'Free limit hit, thodi der baad try karo. ' + msg;
-    if (r.status === 404) msg = 'Model naam galat/band hai: Settings me AI Studio wala current model daalo. ' + msg;
-    if (r.status === 400 || r.status === 403) msg = 'Key check karo (Settings). ' + msg;
-    throw new Error(msg);
-  }
-  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '';
+async function readSSE(r, onChunk) {
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
   for (;;) {
     const { done, value } = await rd.read(); if (done) break;
     buf += dec.decode(value, { stream:true });
-    let i; while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      try { const j = JSON.parse(line.slice(5)); const p = j.candidates?.[0]?.content?.parts; if (p) { full += p.map(x => x.text || '').join(''); onText(full); }
-            else if (j.promptFeedback?.blockReason) full += '[Blocked by Gemini: ' + j.promptFeedback.blockReason + ']'; } catch (e) {}
-    }
+    let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); onChunk(line); }
   }
-  onText(full);
+  if (buf.trim()) onChunk(buf.trim());
+}
+
+async function streamGemini(hist, onText, retry) {
+  const key = getKey();
+  const contents = hist.map(m => ({ role:m.role === 'assistant' ? 'model' : 'user',
+    parts:[{ text:m.text }, ...(m.img ? [{ inlineData:{ mimeType:'image/jpeg', data:m.img } }] : [])] }));
+  let r;
+  try {
+    r = await fetch(`${API}/models/${encodeURIComponent(S.model)}:streamGenerateContent?alt=sse`, {
+      method:'POST', signal:ctrl.signal,
+      headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key },
+      body:JSON.stringify({ systemInstruction:{ parts:[{ text:systemPrompt() }] }, contents, generationConfig:{ temperature:.8, maxOutputTokens:8192 } })
+    });
+  } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Internet/network problem ya browser ne request block ki. Connection check karo.'); }
+  if (!r.ok) {
+    let msg = ''; try { msg = (await r.json()).error.message; } catch (e) {}
+    if (r.status === 404 && retry) {
+      try { const m = pickModel(await listModels(key)); if (m && m !== S.model) { S.model = m; persist(); return streamGemini(hist, onText, false); } } catch (e) {}
+    }
+    throw new Error(friendlyErr(msg, r.status));
+  }
+  let full = '';
+  await readSSE(r, line => {
+    if (!line.startsWith('data:')) return;
+    try {
+      const j = JSON.parse(line.slice(5));
+      const p = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+      if (p) { full += p.map(x => x.text || '').join(''); onText(full); }
+      else if (j.promptFeedback && j.promptFeedback.blockReason) { full += '[Gemini ne block kiya: ' + j.promptFeedback.blockReason + ']'; onText(full); }
+    } catch (e) {}
+  });
 }
 
 async function streamOllama(hist, onText) {
   const messages = [{ role:'system', content:systemPrompt() }, ...hist.map(m => ({ role:m.role, content:m.text, ...(m.img ? { images:[m.img] } : {}) }))];
-  const r = await fetch(S.ollamaUrl.replace(/\/$/, '') + '/api/chat', { method:'POST', signal:ctrl.signal, body:JSON.stringify({ model:S.ollamaModel, messages, stream:true }) })
-    .catch(() => { throw new Error('Ollama nahi mila. Ollama chalu karo aur OLLAMA_ORIGINS=* set karo.'); });
-  if (!r.ok) throw new Error('Ollama error ' + r.status);
-  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '';
-  for (;;) {
-    const { done, value } = await rd.read(); if (done) break;
-    buf += dec.decode(value, { stream:true });
-    let i; while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
-      try { full += JSON.parse(line).message?.content || ''; onText(full); } catch (e) {}
-    }
-  }
+  let r;
+  try { r = await fetch(S.ollamaUrl.replace(/\/$/, '') + '/api/chat', { method:'POST', signal:ctrl.signal, body:JSON.stringify({ model:S.ollamaModel, messages, stream:true }) }); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Ollama nahi mila. Ollama chalu karo aur OLLAMA_ORIGINS=* set karke restart karo.'); }
+  if (!r.ok) throw new Error('Ollama error ' + r.status + ' (model naam check karo: ' + S.ollamaModel + ')');
+  let full = '';
+  await readSSE(r, line => { if (!line) return; try { full += (JSON.parse(line).message || {}).content || ''; onText(full); } catch (e) {} });
 }
 
 function openModal(html) { $('modal').innerHTML = html; $('bg').style.display = 'flex'; }
@@ -261,56 +318,73 @@ $('bg').onclick = e => { if (e.target.id === 'bg') closeModal(); };
 
 function openSettings() {
   openModal(`<h3 style="margin:0;color:var(--acc)">Settings</h3>
-  <label>Provider</label><select id="sp"><option value="gemini">Gemini (free key, internet)</option><option value="ollama">Ollama (fully offline, local model)</option></select>
-  <div id="sg"><label>Gemini API key (ek baar paste karo, is browser me save rehti hai)</label>
-  <input id="sk" type="password" placeholder="AIza..." value="${esc(S.key)}">
-  <small style="color:var(--mut)">Free key: aistudio.google.com/apikey → "Create API key" (Google login lagta hai, card nahi).</small>
-  <label>Model</label><input id="sm" value="${esc(S.model)}"></div>
+  <label>Provider</label><select id="sp"><option value="gemini">Gemini (free key, internet)</option><option value="ollama">Ollama (offline, local model)</option></select>
+  <div id="sg">
+    ${clean(API_KEY) ? '<div style="color:var(--ok);font-size:13px">Code me API_KEY set hai, wahi use ho rahi hai. Neeche wali key tab chalegi jab code wali khali ho.</div>' : ''}
+    <label>Gemini API key (poori paste karo, AIza se shuru)</label>
+    <input id="sk" type="password" autocomplete="off" placeholder="AIza..." value="${esc(S.key)}">
+    <label style="margin-top:6px">Model</label><input id="sm" list="ml" value="${esc(S.model)}"><datalist id="ml"></datalist>
+    <button onclick="testKey()" style="margin-top:6px">🔑 Test key</button>
+    <div id="st"></div>
+    <small style="color:var(--mut)">Key: aistudio.google.com/apikey → Create API key (Google login lagta hai, card nahi).</small>
+  </div>
   <div id="so"><label>Ollama model</label><input id="som" value="${esc(S.ollamaModel)}"><label>Ollama URL</label><input id="sou" value="${esc(S.ollamaUrl)}"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveSettings()">Save</button></div>`);
   $('sp').value = S.provider;
   const tog = () => { $('sg').style.display = $('sp').value === 'gemini' ? 'block' : 'none'; $('so').style.display = $('sp').value === 'ollama' ? 'block' : 'none'; };
   $('sp').onchange = tog; tog();
 }
+async function testKey() {
+  const st = $('st'), k = clean($('sk').value) || getKey();
+  st.style.color = 'var(--mut)';
+  if (!k) { st.style.color = 'var(--bad)'; st.textContent = 'Pehle key paste karo.'; return; }
+  if (!keyLooksOk(k)) { st.style.color = 'var(--bad)'; st.textContent = 'Ye Gemini key jaisi nahi lag rahi (AIza se shuru, lambi hoti hai). Dobara poori copy karo.'; return; }
+  st.textContent = 'Check ho raha hai...';
+  try {
+    const list = await listModels(k);
+    if (!list.length) throw new Error('Is key pe koi Gemini model available nahi.');
+    const cur = $('sm').value.trim();
+    if (!list.includes(cur)) $('sm').value = pickModel(list);
+    $('ml').innerHTML = list.map(m => `<option value="${esc(m)}">`).join('');
+    st.style.color = 'var(--ok)'; st.textContent = '✓ Key sahi hai. Model: ' + $('sm').value + '. Ab Save dabao.';
+  } catch (e) { st.style.color = 'var(--bad)'; st.textContent = e.message; }
+}
 function saveSettings() {
-  S.provider = $('sp').value; S.key = $('sk').value.trim(); S.model = $('sm').value.trim() || 'gemini-2.5-flash';
+  S.provider = $('sp').value;
+  if ($('sk')) S.key = clean($('sk').value);
+  S.model = ($('sm') && $('sm').value.trim()) || 'gemini-2.5-flash';
   S.ollamaModel = $('som').value.trim() || 'llama3.1'; S.ollamaUrl = $('sou').value.trim() || 'http://localhost:11434';
   persist(); closeModal();
 }
 function openMinds() {
   openModal(`<h3 style="margin:0;color:var(--acc)">Minds</h3><small style="color:var(--mut)">Kuch select nahi = poori Council (sab minds).</small>` +
-    MINDS.map(m => `<div class="chk"><input type="checkbox" id="mk_${m[0]}" ${S.minds.includes(m[0]) ? 'checked' : ''}><div>${m[1]}<small>${m[2]}</small></div></div>`).join('') +
+    MINDS.map(m => `<label class="chk"><input type="checkbox" id="mk_${m[0]}" ${S.minds.includes(m[0]) ? 'checked' : ''}><div style="color:var(--txt)">${m[1]}<small>${m[2]}</small></div></label>`).join('') +
     `<div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveMinds()">Apply</button></div>`);
 }
 function saveMinds() { S.minds = MINDS.filter(m => $('mk_' + m[0]).checked).map(m => m[0]); persist(); closeModal(); render(); }
-function exportChat() {
-  const c = cur(); if (!c) return;
-  const t = c.msgs.map(m => (m.role === 'user' ? 'YOU:\n' : 'STRATEGIST:\n') + m.text).join('\n\n---\n\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type:'text/plain' })); a.download = 'strategist-chat.txt'; a.click();
-}
 
-function backupAll() {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type:'application/json' }));
-  a.download = 'strategist-backup.json'; a.click();
-  alert('Backup me tumhari API key bhi hai. File kisi ko mat dena.');
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+function exportChat() {
+  const c = cur(); if (!c || !c.msgs.length) return;
+  download('strategist-chat.txt', c.msgs.map(m => (m.role === 'user' ? 'YOU:\n' : 'STRATEGIST:\n') + m.text).join('\n\n---\n\n'), 'text/plain');
 }
+function backupAll() { download('strategist-backup.json', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v), 'application/json'); alert('Backup me tumhari saved API key bhi hoti hai. File kisi ko mat dena.'); }
 function restoreAll(e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.chats) throw 0; S = Object.assign(S, d); persist(); location.reload(); } catch (x) { alert('Invalid backup file'); } };
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.chats)) throw 0; S = Object.assign(defaults(), d); persist(); location.reload(); } catch (x) { alert('Backup file sahi nahi hai.'); } };
   r.readAsText(f); e.target.value = '';
 }
-$('main').addEventListener('click', e => { if (!e.target.closest('#menu')) $('side').classList.remove('open'); });
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+$('main').addEventListener('click', e => { if (!e.target.closest('#menu')) $('side').classList.remove('open'); });
 send.onclick = go; stopB.onclick = () => ctrl && ctrl.abort();
-inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
+inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); go(); } });
 inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 160) + 'px'; });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 if (!S.chats.length) newChat(); else if (!cur()) S.cur = S.chats[0].id;
 render();
-if (S.provider === 'gemini' && !S.key) openSettings();
+if (S.provider === 'gemini' && !getKey()) openSettings();
 </script>
 </body>
 </html>
