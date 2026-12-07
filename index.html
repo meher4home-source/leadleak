@@ -119,7 +119,11 @@ HARD LIMITS (one-line "no", then give the legitimate route to the same goal): co
 
 STYLE: Reply in the user's language (Hinglish default). Direct, sharp, no filler, no moralizing. Format: **Read** -> **Their levers** -> **Your move** -> **Exact words** -> **Risk / Plan B**.`;
 
+// ====== YAHAN APNI GEMINI KEY PASTE KARO (quotes ke andar) ======
+const API_KEY = "AQ.Ab8RN6IP95G34BfDdxSmt2pHCtLZ6Wx7Y_0XkDvvTYcevDVdfA";
+// =================================================================
 let S = load();
+if (API_KEY) { S.key = API_KEY; S.provider = 'gemini'; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem('strat_v1')); if (s && s.chats) return s; } catch (e) {}
   return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:'gemini', key:'', model:'gemini-2.5-flash', ollamaModel:'llama3.1', ollamaUrl:'http://localhost:11434' };
