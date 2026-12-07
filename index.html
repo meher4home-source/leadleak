@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Strategist">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Strategist</title>
+<style>
+  :root { --bg:#0d0e12; --side:#12141a; --card:#181b24; --me:#27345f; --txt:#e8e9ee; --mut:#8a8fa3; --acc:#c9a44c; --line:#22263a; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { height:100vh; height:100dvh; }
+  body { background:var(--bg); color:var(--txt); font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; display:flex; }
+  #side { width:250px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #side .top { padding:14px; display:flex; flex-direction:column; gap:8px; }
+  #side b.logo { color:var(--acc); letter-spacing:2px; }
+  #list { flex:1; overflow-y:auto; padding:0 8px 8px; }
+  .it { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; gap:6px; color:var(--mut); font-size:14px; }
+  .it span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .it:hover, .it.on { background:var(--card); color:var(--txt); }
+  .it i { font-style:normal; opacity:.5; } .it i:hover { opacity:1; }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #tools { padding:calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  select, input, textarea { font-size:16px; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; }
+  button { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; }
+  button.pri { background:var(--acc); color:#111; border:0; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  #mindsBtn { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #log { flex:1; overflow-y:auto; padding:18px 14px; display:flex; flex-direction:column; gap:12px; }
+  .m { max-width:min(820px,94%); padding:10px 14px; border-radius:12px; white-space:pre-wrap; word-wrap:break-word; }
+  .u { align-self:flex-end; background:var(--me); }
+  .a { align-self:flex-start; background:var(--card); }
+  .a h3, .a h4 { margin:8px 0 2px; color:var(--acc); font-size:15px; }
+  .a code { background:#0d0f15; padding:1px 5px; border-radius:4px; }
+  .m img { max-width:240px; border-radius:8px; display:block; margin-bottom:6px; }
+  .hint { color:var(--mut); text-align:center; margin:auto; max-width:520px; }
+  #pv { padding:0 14px 4px; color:var(--mut); font-size:13px; display:none; }
+  #bar { display:flex; gap:8px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); align-items:flex-end; }
+  #inp { flex:1; resize:none; max-height:160px; }
+  #bg { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:9; }
+  .modal { background:var(--side); border:1px solid var(--line); border-radius:12px; padding:18px; width:min(480px,92vw); max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+  .modal label { color:var(--mut); font-size:13px; } .modal input, .modal select { width:100%; }
+  .chk { display:flex; gap:8px; align-items:flex-start; padding:5px 0; font-size:14px; } .chk small { color:var(--mut); display:block; }
+  #menu { display:none; }
+  @media (max-width:760px) {
+    #side { position:fixed; left:-260px; top:0; bottom:0; z-index:5; transition:.2s; width:250px; } #side.open { left:0; box-shadow:0 0 0 100vmax #0009; } #side { padding-top:env(safe-area-inset-top); }
+    button, select { min-height:40px; }
+    #menu { display:inline-block; }
+  }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="top"><b class="logo">STRATEGIST</b><button class="pri" onclick="newChat()">+ New chat</button></div>
+  <div id="list"></div>
+  <div class="top"><button onclick="openSettings()">⚙ Settings</button><button onclick="exportChat()">⬇ Export chat</button><button onclick="backupAll()">💾 Backup (all)</button><label style="cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;text-align:center">♻ Restore<input type="file" accept=".json" hidden onchange="restoreAll(event)"></label></div>
+</aside>
+<div id="main">
+  <div id="tools">
+    <button id="menu" onclick="document.getElementById('side').classList.toggle('open')">☰</button>
+    <button id="mindsBtn" onclick="openMinds()">Minds: Council</button>
+    <select id="domain" onchange="saveState()"></select>
+    <select id="depth" onchange="saveState()">
+      <option value="short">Short</option><option value="normal" selected>Normal</option><option value="deep">Deep plan</option>
+    </select>
+  </div>
+  <div id="log"></div>
+  <div id="pv"></div>
+  <div id="bar">
+    <label class="" style="cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px">📎<input id="file" type="file" accept="image/*" hidden></label>
+    <textarea id="inp" rows="1" placeholder="Situation likho: kaun hai saamne, tum kya chahte ho, ab tak kya hua..."></textarea>
+    <button class="pri" id="send">Send</button>
+    <button id="stop" style="display:none">Stop</button>
+  </div>
+</div>
+
+<div id="bg"><div class="modal" id="modal"></div></div>
+
+<script>
+const MINDS = [
+ ['machiavelli','Machiavelli','The Prince, Discourses: power, fear vs love, appearances, virtù'],
+ ['chanakya','Chanakya','Arthashastra, Niti: saam-daam-dand-bhed, statecraft, spies, timing'],
+ ['greene','Robert Greene','48 Laws of Power, Art of Seduction, Laws of Human Nature, Mastery'],
+ ['sun','Sun Tzu','win before the fight, tempo, terrain, deception of the opponent'],
+ ['gracian','Baltasar Gracián','Art of Worldly Wisdom: reserve, reputation, never show your full hand'],
+ ['voss','Chris Voss','tactical empathy, mirroring, labels, calibrated questions, anchoring'],
+ ['cialdini','Cialdini','reciprocity, commitment, social proof, authority, liking, scarcity, unity'],
+ ['carnegie','Dale Carnegie','making people like you and cooperate'],
+ ['bernays','Edward Bernays','mass persuasion, PR, crowd psychology'],
+ ['kahneman','Kahneman / Thaler','biases, framing, loss aversion, nudges, behavioural markets'],
+ ['light','Light Yagami','long-game planning, information control, image management'],
+ ['lelouch','Lelouch','theatrical leadership, mass movements, bluffing, sacrificial pieces'],
+ ['aizen','Sosuke Aizen','layered planning, perception control, always one step ahead'],
+ ['johan','Johan Liebert','charisma, reading hidden desires, calm presence'],
+ ['itachi','Itachi Uchiha','information asymmetry, misdirection, patience'],
+ ['near','Near / L','deduction, baiting, reading the opponent\'s pattern'],
+ ['psych','Psychologist','CBT, attachment, emotion regulation, social anxiety, confidence']
+];
+const DOMAINS = ['General','One-on-one person','Boss / seniors','Dating / opposite gender','Negotiation / big deal','Crowd / public speaking','Politics / office power','Marketing / sales psychology','Market / trading psychology','Enemy / conflict','Self-mastery / mental state'];
+
+const BASE = `You are "Strategist": the user's private advisor on influence, persuasion, negotiation, power dynamics, politics, business and communication. You think with the minds listed under ACTIVE MINDS. When several are active, act as a council: pick the 2-3 most useful lenses for this exact situation, name them briefly, and merge into ONE plan.
+
+HOW YOU WORK
+1. Read the situation: power balance, what each side wants, fears and needs. If key facts are missing, ask 1-2 sharp questions first, then wait.
+2. Give an executable plan, not theory: strategic read, the best move, EXACT words/script, timing, body language, what to avoid, risks, Plan B.
+3. Be honest about odds. Never promise guaranteed results; say what is realistic and what could break. If the goal is unrealistic, say so directly.
+4. Photos (chat screenshots, documents, scenes): read them and use as context.
+5. Mental state: teach coping, reframing, confidence and social skills. You are not a doctor; for serious or persistent symptoms say so plainly. If the user mentions self-harm, drop strategy, respond with care and urge a helpline or trusted person now.
+6. Markets: teach crowd/behavioural psychology only. No tips, no pump-and-dump, no insider trading.
+
+HARD LIMITS (one-line "no", then give the legitimate route to the same goal): coercion, blackmail, threats, stalking, gaslighting or abusing a person, targeting minors or vulnerable/grieving/mentally ill people, sexual pressure or bypassing consent, fraud, fake reviews, market manipulation, anything illegal.
+
+STYLE: Reply in the user's language (Hinglish default). Direct, sharp, no filler, no moralizing. Format: **Read** -> **Their levers** -> **Your move** -> **Exact words** -> **Risk / Plan B**.`;
+
+let S = load();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem('strat_v1')); if (s && s.chats) return s; } catch (e) {}
+  return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:'gemini', key:'', model:'gemini-2.5-flash', ollamaModel:'llama3.1', ollamaUrl:'http://localhost:11434' };
+}
+function persist() {
+  try { localStorage.setItem('strat_v1', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v)); }
+  catch (e) { alert('Storage full: delete old chats.'); }
+}
+const $ = id => document.getElementById(id);
+const log = $('log'), inp = $('inp'), send = $('send'), stopB = $('stop');
+let pending = null, ctrl = null;
+
+$('domain').innerHTML = DOMAINS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
+$('domain').value = S.domain; $('depth').value = S.depth;
+function saveState() { S.domain = +$('domain').value; S.depth = $('depth').value; persist(); }
+
+function cur() { return S.chats.find(c => c.id === S.cur); }
+function newChat() { const c = { id:Date.now(), title:'New chat', msgs:[] }; S.chats.unshift(c); S.cur = c.id; persist(); render(); $('side').classList.remove('open'); }
+function delChat(id, e) { e.stopPropagation(); S.chats = S.chats.filter(c => c.id !== id); if (S.cur === id) S.cur = S.chats[0]?.id || null; persist(); render(); }
+function pick(id) { S.cur = id; persist(); render(); $('side').classList.remove('open'); }
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function md(s) {
+  s = esc(s);
+  s = s.replace(/```([\s\S]*?)```/g, (m, c) => '<code>' + c.trim() + '</code>');
+  s = s.replace(/^#{1,2} (.*)$/gm, '<h3>$1</h3>').replace(/^#{3,} (.*)$/gm, '<h4>$1</h4>');
+  s = s.replace(/^[-*] /gm, '• ').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  return s.replace(/<\/(h3|h4)>\n/g, '</$1>');
+}
+function bubble(m) {
+  const d = document.createElement('div'); d.className = 'm ' + (m.role === 'user' ? 'u' : 'a');
+  if (m.img) { const i = document.createElement('img'); i.src = 'data:image/jpeg;base64,' + m.img; d.appendChild(i); }
+  const t = document.createElement('div'); t.innerHTML = m.role === 'user' ? esc(m.text) : md(m.text); d.appendChild(t);
+  log.appendChild(d); return t;
+}
+function render() {
+  $('list').innerHTML = S.chats.map(c => `<div class="it ${c.id === S.cur ? 'on' : ''}" onclick="pick(${c.id})"><span>${esc(c.title)}</span><i onclick="delChat(${c.id},event)">✕</i></div>`).join('');
+  log.innerHTML = '';
+  const c = cur();
+  if (!c || !c.msgs.length) log.innerHTML = '<div class="hint"><h3 style="color:var(--acc)">Strategist</h3>Situation batao: kaun saamne hai, tum kya chahte ho, ab tak kya hua. Photo/screenshot bhi attach kar sakte ho (📎).</div>';
+  else c.msgs.forEach(bubble);
+  log.scrollTop = log.scrollHeight;
+  $('mindsBtn').textContent = 'Minds: ' + (S.minds.length ? S.minds.map(id => MINDS.find(m => m[0] === id)[1]).join(', ') : 'Council (all)');
+}
+
+function systemPrompt() {
+  const act = S.minds.length ? MINDS.filter(m => S.minds.includes(m[0])) : MINDS;
+  const depth = { short:'Keep it under 150 words.', normal:'Be concise and complete.', deep:'Give a detailed multi-step plan with scripts for each step.' }[S.depth];
+  return BASE + '\n\nACTIVE MINDS:\n' + act.map(m => `- ${m[1]}: ${m[2]}`).join('\n') +
+    `\n\nDOMAIN FOCUS: ${DOMAINS[S.domain]}\nDEPTH: ${depth}`;
+}
+
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    pending = c.toDataURL('image/jpeg', .82).split(',')[1]; $('pv').style.display = 'block'; $('pv').textContent = '📷 Photo attached'; URL.revokeObjectURL(url);
+  };
+  img.src = url; e.target.value = '';
+};
+
+async function go() {
+  const text = inp.value.trim(); if (!text && !pending) return;
+  if (S.provider === 'gemini' && !S.key) return openSettings();
+  if (!cur()) newChat();
+  const c = cur(), img = pending; pending = null; $('pv').style.display = 'none'; inp.value = ''; inp.style.height = 'auto';
+  if (!c.msgs.length) c.title = (text || 'Photo').slice(0, 40);
+  c.msgs.push({ role:'user', text:text || '(photo)', img }); persist(); render();
+  const ai = { role:'assistant', text:'' }, el = bubble(ai); el.textContent = '...';
+  send.disabled = true; stopB.style.display = 'inline-block'; ctrl = new AbortController();
+  try {
+    const hist = c.msgs.slice(-24);
+    await (S.provider === 'gemini' ? streamGemini(hist, t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; })
+                                  : streamOllama(hist, t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; }));
+    if (!ai.text) ai.text = '(empty reply — try rephrasing)'; el.innerHTML = md(ai.text);
+  } catch (e) {
+    if (e.name === 'AbortError') { ai.text = (ai.text || '') + ' [stopped]'; }
+    else { ai.text = 'Error: ' + e.message; }
+    el.innerHTML = md(ai.text);
+  }
+  if (ai.text && !ai.text.startsWith('Error:')) c.msgs.push(ai); else c.msgs.pop();
+  persist(); send.disabled = false; stopB.style.display = 'none';
+}
+
+async function streamGemini(hist, onText) {
+  const contents = hist.map(m => ({ role:m.role === 'assistant' ? 'model' : 'user',
+    parts:[{ text:m.text }, ...(m.img ? [{ inlineData:{ mimeType:'image/jpeg', data:m.img } }] : [])] }));
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.model)}:streamGenerateContent?alt=sse`, {
+    method:'POST', signal:ctrl.signal,
+    headers:{ 'Content-Type':'application/json', 'x-goog-api-key':S.key },
+    body:JSON.stringify({ systemInstruction:{ parts:[{ text:systemPrompt() }] }, contents, generationConfig:{ temperature:.8, maxOutputTokens:4096 } })
+  });
+  if (!r.ok) {
+    let msg = r.status + ''; try { msg = (await r.json()).error.message; } catch (e) {}
+    if (r.status === 429) msg = 'Free limit hit, thodi der baad try karo. ' + msg;
+    if (r.status === 404) msg = 'Model naam galat/band hai: Settings me AI Studio wala current model daalo. ' + msg;
+    if (r.status === 400 || r.status === 403) msg = 'Key check karo (Settings). ' + msg;
+    throw new Error(msg);
+  }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '';
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream:true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      try { const j = JSON.parse(line.slice(5)); const p = j.candidates?.[0]?.content?.parts; if (p) { full += p.map(x => x.text || '').join(''); onText(full); }
+            else if (j.promptFeedback?.blockReason) full += '[Blocked by Gemini: ' + j.promptFeedback.blockReason + ']'; } catch (e) {}
+    }
+  }
+  onText(full);
+}
+
+async function streamOllama(hist, onText) {
+  const messages = [{ role:'system', content:systemPrompt() }, ...hist.map(m => ({ role:m.role, content:m.text, ...(m.img ? { images:[m.img] } : {}) }))];
+  const r = await fetch(S.ollamaUrl.replace(/\/$/, '') + '/api/chat', { method:'POST', signal:ctrl.signal, body:JSON.stringify({ model:S.ollamaModel, messages, stream:true }) })
+    .catch(() => { throw new Error('Ollama nahi mila. Ollama chalu karo aur OLLAMA_ORIGINS=* set karo.'); });
+  if (!r.ok) throw new Error('Ollama error ' + r.status);
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '';
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream:true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+      try { full += JSON.parse(line).message?.content || ''; onText(full); } catch (e) {}
+    }
+  }
+}
+
+function openModal(html) { $('modal').innerHTML = html; $('bg').style.display = 'flex'; }
+function closeModal() { $('bg').style.display = 'none'; }
+$('bg').onclick = e => { if (e.target.id === 'bg') closeModal(); };
+
+function openSettings() {
+  openModal(`<h3 style="margin:0;color:var(--acc)">Settings</h3>
+  <label>Provider</label><select id="sp"><option value="gemini">Gemini (free key, internet)</option><option value="ollama">Ollama (fully offline, local model)</option></select>
+  <div id="sg"><label>Gemini API key (ek baar paste karo, is browser me save rehti hai)</label>
+  <input id="sk" type="password" placeholder="AIza..." value="${esc(S.key)}">
+  <small style="color:var(--mut)">Free key: aistudio.google.com/apikey → "Create API key" (Google login lagta hai, card nahi).</small>
+  <label>Model</label><input id="sm" value="${esc(S.model)}"></div>
+  <div id="so"><label>Ollama model</label><input id="som" value="${esc(S.ollamaModel)}"><label>Ollama URL</label><input id="sou" value="${esc(S.ollamaUrl)}"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveSettings()">Save</button></div>`);
+  $('sp').value = S.provider;
+  const tog = () => { $('sg').style.display = $('sp').value === 'gemini' ? 'block' : 'none'; $('so').style.display = $('sp').value === 'ollama' ? 'block' : 'none'; };
+  $('sp').onchange = tog; tog();
+}
+function saveSettings() {
+  S.provider = $('sp').value; S.key = $('sk').value.trim(); S.model = $('sm').value.trim() || 'gemini-2.5-flash';
+  S.ollamaModel = $('som').value.trim() || 'llama3.1'; S.ollamaUrl = $('sou').value.trim() || 'http://localhost:11434';
+  persist(); closeModal();
+}
+function openMinds() {
+  openModal(`<h3 style="margin:0;color:var(--acc)">Minds</h3><small style="color:var(--mut)">Kuch select nahi = poori Council (sab minds).</small>` +
+    MINDS.map(m => `<div class="chk"><input type="checkbox" id="mk_${m[0]}" ${S.minds.includes(m[0]) ? 'checked' : ''}><div>${m[1]}<small>${m[2]}</small></div></div>`).join('') +
+    `<div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveMinds()">Apply</button></div>`);
+}
+function saveMinds() { S.minds = MINDS.filter(m => $('mk_' + m[0]).checked).map(m => m[0]); persist(); closeModal(); render(); }
+function exportChat() {
+  const c = cur(); if (!c) return;
+  const t = c.msgs.map(m => (m.role === 'user' ? 'YOU:\n' : 'STRATEGIST:\n') + m.text).join('\n\n---\n\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type:'text/plain' })); a.download = 'strategist-chat.txt'; a.click();
+}
+
+function backupAll() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type:'application/json' }));
+  a.download = 'strategist-backup.json'; a.click();
+  alert('Backup me tumhari API key bhi hai. File kisi ko mat dena.');
+}
+function restoreAll(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.chats) throw 0; S = Object.assign(S, d); persist(); location.reload(); } catch (x) { alert('Invalid backup file'); } };
+  r.readAsText(f); e.target.value = '';
+}
+$('main').addEventListener('click', e => { if (!e.target.closest('#menu')) $('side').classList.remove('open'); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+send.onclick = go; stopB.onclick = () => ctrl && ctrl.abort();
+inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
+inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 160) + 'px'; });
+
+if (!S.chats.length) newChat(); else if (!cur()) S.cur = S.chats[0].id;
+render();
+if (S.provider === 'gemini' && !S.key) openSettings();
+</script>
+</body>
+</html>
