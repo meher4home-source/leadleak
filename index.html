@@ -63,7 +63,7 @@
   <div class="top"><b class="logo">STRATEGIST</b><button class="pri" onclick="newChat()">+ New chat</button></div>
   <div id="list"></div>
   <div class="top">
-    <button onclick="openSettings()">⚙ Settings / API key</button>
+    <button onclick="openSettings()">⚙ Settings / API key / Model</button>
     <button onclick="exportChat()">⬇ Export chat</button>
     <button onclick="backupAll()">💾 Backup (all)</button>
     <label class="fbtn">♻ Restore<input type="file" accept=".json" hidden onchange="restoreAll(event)"></label>
@@ -72,6 +72,7 @@
 <div id="main">
   <div id="tools">
     <button id="menu" onclick="document.getElementById('side').classList.toggle('open')">☰</button>
+    <select id="prov" title="AI provider"></select><span id="modelTag" style="color:var(--mut);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button id="mindsBtn" onclick="openMinds()">Minds: Council</button>
     <select id="domain" onchange="saveState()"></select>
     <select id="depth" onchange="saveState()">
@@ -90,14 +91,35 @@
 <div id="bg"><div class="modal" id="modal"></div></div>
 
 <script>
-// ============================================================
-//  API KEY: dono me se koi ek tarika use karo.
-//  1) Yahan quotes ke andar paste karo  ->  const API_KEY = "AIzaSy...";
-//  2) Ya khali chhodo aur app ki Settings me paste karo.
-//  (Yahan jo key hogi wo Settings wali se upar chalegi.)
-// ============================================================
-const API_KEY = "AQ.Ab8RN6JdSTMxQltKZdxD4SBUcn2knSZY0W6U5hMeK7HqUYzZdg";
-// ============================================================
+// ============================================================================
+//  SIRF YE 3 LINES BADLO (company, model, API key). Baaki kuch mat chhedo.
+// ============================================================================
+const COMPANY = "gemini";            // gemini | openai | deepseek | nvidia | groq | openrouter | mistral | cerebras | custom | ollama
+const MODEL   = "gemini-2.5-flash";  // model ka naam (company ke hisab se)
+const API_KEY = "";                  // apni key quotes ke andar paste karo
+// ============================================================================
+const CUSTOM_URL = "";               // sirf COMPANY = "custom" ho to, jaise "https://api.together.xyz/v1"
+
+// Model suggestions (MODEL khali chhodoge ya dusra company chunoge to ye use honge)
+const DEFAULT_MODELS = {
+  gemini: "gemini-2.5-flash", openai: "gpt-4o-mini", deepseek: "deepseek-chat",
+  nvidia: "meta/llama-3.3-70b-instruct", groq: "llama-3.3-70b-versatile",
+  openrouter: "openrouter/auto", mistral: "mistral-small-latest", cerebras: "llama3.1-8b",
+  custom: "", ollama: "llama3.1"
+};
+
+const PROV = {
+  gemini:     { name:'Google Gemini', type:'gemini', vision:true,  keyUrl:'aistudio.google.com/apikey' },
+  openai:     { name:'OpenAI',        type:'oai', base:'https://api.openai.com/v1',           vision:true,  keyUrl:'platform.openai.com/api-keys' },
+  deepseek:   { name:'DeepSeek',      type:'oai', base:'https://api.deepseek.com',            vision:false, keyUrl:'platform.deepseek.com/api_keys' },
+  nvidia:     { name:'NVIDIA NIM',    type:'oai', base:'https://integrate.api.nvidia.com/v1', vision:false, keyUrl:'build.nvidia.com', proxy:true },
+  groq:       { name:'Groq',          type:'oai', base:'https://api.groq.com/openai/v1',      vision:false, keyUrl:'console.groq.com/keys' },
+  openrouter: { name:'OpenRouter',    type:'oai', base:'https://openrouter.ai/api/v1',        vision:true,  keyUrl:'openrouter.ai/keys' },
+  mistral:    { name:'Mistral',       type:'oai', base:'https://api.mistral.ai/v1',           vision:false, keyUrl:'console.mistral.ai' },
+  cerebras:   { name:'Cerebras',      type:'oai', base:'https://api.cerebras.ai/v1',          vision:false, keyUrl:'cloud.cerebras.ai' },
+  custom:     { name:'Custom (OpenAI-compatible)', type:'oai', vision:false, keyUrl:'' },
+  ollama:     { name:'Ollama (local, offline)',    type:'ollama', vision:true, keyUrl:'' }
+};
 
 const MINDS = [
  ['machiavelli','Machiavelli','The Prince, Discourses: power, fear vs love, appearances, virtù'],
@@ -136,14 +158,20 @@ STYLE: Reply in the user's language (Hinglish default). Direct, sharp, no filler
 
 const $ = id => document.getElementById(id);
 const log = $('log'), inp = $('inp'), send = $('send'), stopB = $('stop');
-const API = 'https://generativelanguage.googleapis.com/v1beta';
+const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
 
 function defaults() {
-  return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:'gemini', key:'', model:'gemini-2.5-flash', ollamaModel:'llama3.1', ollamaUrl:'http://localhost:11434' };
+  return { chats:[], cur:null, minds:[], domain:0, depth:'normal', provider:null, keys:{}, models:{}, customBase:'', ollamaUrl:'' };
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem('strat_v1')); if (s && Array.isArray(s.chats)) return Object.assign(defaults(), s); } catch (e) {}
-  return defaults();
+  let s = defaults();
+  try { const o = JSON.parse(localStorage.getItem('strat_v1')); if (o && Array.isArray(o.chats)) s = Object.assign(s, o); } catch (e) {}
+  s.keys = s.keys || {}; s.models = s.models || {};
+  // purane version se migration
+  if (s.key) { if (!s.keys.gemini) s.keys.gemini = s.key; delete s.key; }
+  if (s.model) { if (!s.models.gemini) s.models.gemini = s.model; delete s.model; }
+  if (s.ollamaModel) { if (!s.models.ollama) s.models.ollama = s.ollamaModel; delete s.ollamaModel; }
+  return s;
 }
 let S = load();
 function persist() {
@@ -151,11 +179,28 @@ function persist() {
   catch (e) { alert('Browser storage full ya blocked hai. Purani chats delete karo.'); }
 }
 function clean(k) { return String(k || '').replace(/["'`\s\u200b]/g, ''); }
-function getKey() { return clean(API_KEY) || clean(S.key); }
-function keyLooksOk(k) { return /^AIza[0-9A-Za-z_\-]{30,}$/.test(k); }
+let curProv = (typeof PROV[COMPANY] !== 'undefined') ? COMPANY : 'gemini';
+function effProv() { return curProv; }
+function getKey(p) { return (p === COMPANY && clean(API_KEY)) || clean(S.keys[p]); }
+function getModel(p) {
+  if (p === COMPANY && String(MODEL || '').trim()) return String(MODEL).trim();
+  return String(S.models[p] || '').trim() || DEFAULT_MODELS[p] || '';
+}
+function getBase(p) {
+  if (p === 'custom') return String((p === COMPANY && CUSTOM_URL) || S.customBase || CUSTOM_URL || '').trim().replace(/\/$/, '');
+  if (p === 'ollama') return String(S.ollamaUrl || 'http://localhost:11434').trim().replace(/\/$/, '');
+  return PROV[p].base;
+}
+function needsKey(p) { return p !== 'ollama' && p !== 'custom'; }
 
 let pending = null, ctrl = null;
 
+$('prov').innerHTML = Object.keys(PROV).map(k => `<option value="${k}">${PROV[k].name}</option>`).join('');
+$('prov').onchange = () => {
+  curProv = $('prov').value; render();
+  const p = effProv();
+  if ((needsKey(p) && !getKey(p)) || !getModel(p) || (p === 'custom' && !getBase(p))) openSettings();
+};
 $('domain').innerHTML = DOMAINS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
 $('domain').value = S.domain; $('depth').value = S.depth;
 function saveState() { S.domain = +$('domain').value; S.depth = $('depth').value; persist(); }
@@ -187,6 +232,7 @@ function render() {
   else c.msgs.forEach(bubble);
   log.scrollTop = log.scrollHeight;
   $('mindsBtn').textContent = 'Minds: ' + (S.minds.length ? S.minds.map(id => MINDS.find(m => m[0] === id)[1]).join(', ') : 'Council (all)');
+  const p = effProv(); $('prov').value = p; $('modelTag').textContent = getModel(p); $('modelTag').title = getModel(p);
 }
 
 function systemPrompt() {
@@ -208,33 +254,75 @@ $('file').onchange = e => {
   img.src = url; e.target.value = '';
 };
 
-function friendlyErr(msg, status) {
-  msg = msg || ('HTTP ' + status);
-  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(msg))
-    return 'API key galat hai.\n1) aistudio.google.com/apikey pe nayi key banao.\n2) Poori key copy karo (AIza se shuru), koi extra text ya quote nahi.\n3) Settings me paste karke "Test key" dabao.\n(Google ka message: ' + msg + ')';
-  if (status === 429) return 'Free limit khatam. 1-2 minute ruk ke try karo. (' + msg + ')';
-  if (status === 403) return 'Key ko permission nahi mili ya region/restriction hai. Nayi key banao. (' + msg + ')';
-  if (status === 404) return 'Model nahi mila. Settings me "Test key" dabao, wo sahi model khud chun lega. (' + msg + ')';
-  if (status === 400) return 'Request galat gayi: ' + msg;
+// ---------- errors ----------
+function friendlyErr(msg, status, p) {
+  msg = msg || ('HTTP ' + status); const n = PROV[p] ? PROV[p].name : 'Provider';
+  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(msg) || status === 401)
+    return `${n} ki API key galat/expire hai.\n1) ${PROV[p] && PROV[p].keyUrl ? PROV[p].keyUrl + ' pe' : 'Provider ke dashboard pe'} nayi key banao.\n2) Poori key copy karo, koi extra text ya quote nahi.\n3) Settings me paste karke "Test key" dabao.\n(Message: ${msg})`;
+  if (status === 402) return `${n} account me balance/credit nahi hai. Top-up karo ya free provider (Gemini, Groq) chuno. (${msg})`;
+  if (status === 403) return `${n}: permission nahi mili (key restricted ya region block). (${msg})`;
+  if (status === 404) return `${n}: model ya URL nahi mila. Settings me "Test key" dabao aur list se sahi model chuno. (${msg})`;
+  if (status === 429) return `${n}: limit khatam. Thodi der ruko ya dusra provider chuno. (${msg})`;
+  if (status === 400) return `${n}: request galat gayi: ${msg}`;
   return msg;
 }
-
-async function listModels(key) {
-  let r;
-  try { r = await fetch(API + '/models?pageSize=200', { headers:{ 'x-goog-api-key':key } }); }
-  catch (e) { throw new Error('Internet/network problem. Connection check karo.'); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const err = new Error(friendlyErr(j.error && j.error.message, r.status)); err.status = r.status; throw err; }
-  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name)).map(m => m.name.replace('models/', ''));
+function netErr(p) {
+  return PROV[p].type === 'ollama' ? 'Ollama nahi mila. Ollama chalu karo aur OLLAMA_ORIGINS=* set karke restart karo.'
+    : 'Internet problem ya browser ne request block ki (CORS). ' + (location.protocol === 'file:' ? 'Is provider ke liye app Vercel pe deploy karo (api/proxy.js ke saath).' : 'Dubara try karo.');
 }
-function pickModel(list) {
-  for (const p of ['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite','gemini-2.0-flash']) if (list.includes(p)) return p;
+async function errMsg(r) {
+  try { const j = await r.json(); return (j.error && (j.error.message || j.error)) || j.message || j.detail || ''; } catch (e) { return ''; }
+}
+
+// ---------- network (proxy fallback for CORS-blocked providers) ----------
+async function netFetch(p, url, init) {
+  const canProxy = location.protocol.startsWith('http');
+  const viaProxy = async () => {
+    const r = await fetch('api/proxy', { method:init.method, signal:init.signal, headers:Object.assign({}, init.headers, { 'x-target-url':url }), body:init.body });
+    if (!r.headers.get('x-strategist-proxy')) throw new Error('Proxy nahi mila. Is provider ke liye app Vercel pe deploy karo (api/proxy.js + vercel.json ke saath).');
+    return r;
+  };
+  if (PROV[p].proxy && canProxy) return viaProxy();
+  try { return await fetch(url, init); }
+  catch (e) {
+    if (e.name === 'AbortError') throw e;
+    if (canProxy && PROV[p].type === 'oai') { try { return await viaProxy(); } catch (e2) { if (e2.name === 'AbortError' || /Proxy nahi/.test(e2.message)) throw e2; } }
+    throw new Error(netErr(p));
+  }
+}
+
+// ---------- model lists ----------
+async function listModels(p, key) {
+  const t = PROV[p].type;
+  if (t === 'gemini') {
+    let r; try { r = await fetch(GAPI + '/models?pageSize=200', { headers:{ 'x-goog-api-key':key } }); } catch (e) { throw new Error(netErr(p)); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(friendlyErr(j.error && j.error.message, r.status, p));
+    return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name)).map(m => m.name.replace('models/', ''));
+  }
+  if (t === 'ollama') {
+    let r; try { r = await fetch(getBase(p) + '/api/tags'); } catch (e) { throw new Error(netErr(p)); }
+    if (!r.ok) throw new Error('Ollama error ' + r.status);
+    return ((await r.json()).models || []).map(m => m.name);
+  }
+  if (!getBase(p)) throw new Error('Base URL daalo (Custom ke liye).');
+  const r = await netFetch(p, getBase(p) + '/models', { method:'GET', headers:key ? { Authorization:'Bearer ' + key } : {} });
+  if (!r.ok) throw new Error(friendlyErr(await errMsg(r), r.status, p));
+  const j = await r.json().catch(() => ({}));
+  const arr = Array.isArray(j) ? j : (j.data || j.models || []);
+  return arr.map(m => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).sort();
+}
+function pickGemini(list) {
+  for (const x of ['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite','gemini-2.0-flash']) if (list.includes(x)) return x;
   return list.find(x => /flash/.test(x) && !/image|tts|live|thinking|exp|preview/.test(x)) || list[0];
 }
 
+// ---------- chat ----------
 async function go() {
   const text = inp.value.trim(); if (!text && !pending) return;
-  if (S.provider === 'gemini' && !getKey()) return openSettings();
+  const p = effProv();
+  if ((needsKey(p) && !getKey(p)) || !getModel(p) || (p === 'custom' && !getBase(p))) return openSettings();
+  if (pending && !PROV[p].vision) { alert(PROV[p].name + ' pe photo support nahi hai. Gemini ya OpenAI chuno. Photo hata di gayi.'); pending = null; $('pv').style.display = 'none'; if (!text) return; }
   if (!cur()) newChat();
   const c = cur(), img = pending; pending = null; $('pv').style.display = 'none'; inp.value = ''; inp.style.height = 'auto';
   if (!c.msgs.length) c.title = (text || 'Photo').slice(0, 40);
@@ -245,117 +333,142 @@ async function go() {
   const upd = t => { ai.text = t; el.innerHTML = md(t); log.scrollTop = log.scrollHeight; };
   let failed = false;
   try {
-    const hist = c.msgs.slice(-24);
-    if (S.provider === 'gemini') await streamGemini(hist, upd, true); else await streamOllama(hist, upd);
-    if (!ai.text) { failed = true; ai.text = 'Khali jawab aaya (shayad Gemini ne block kiya). Sawal thoda alag likh ke try karo.'; }
+    const hist = c.msgs.slice(-24), t = PROV[p].type;
+    if (t === 'gemini') await streamGemini(hist, upd, true);
+    else if (t === 'ollama') await streamOllama(hist, upd);
+    else await streamOAI(p, hist, upd);
+    if (!ai.text) { failed = true; ai.text = 'Khali jawab aaya (shayad provider ne block kiya). Sawal thoda alag likh ke try karo.'; }
   } catch (e) {
     if (e.name === 'AbortError') { ai.text = (ai.text || '') + ' [stopped]'; }
     else { failed = true; ai.text = e.message || String(e); }
   }
-  if (failed) {
-    box.className = 'm a err'; el.textContent = ai.text;
-    c.msgs.pop(); inp.value = text; persist();   // message wapas input me, dobara bhej sakte ho
-  } else {
-    el.innerHTML = md(ai.text); c.msgs.push(ai); persist();
-  }
+  if (failed) { box.className = 'm a err'; el.textContent = ai.text; c.msgs.pop(); inp.value = text; persist(); }
+  else { el.innerHTML = md(ai.text); c.msgs.push(ai); persist(); }
   send.disabled = false; stopB.style.display = 'none';
 }
 
-async function readSSE(r, onChunk) {
+async function readSSE(r, onLine) {
   const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
   for (;;) {
     const { done, value } = await rd.read(); if (done) break;
     buf += dec.decode(value, { stream:true });
-    let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); onChunk(line); }
+    let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); onLine(line); }
   }
-  if (buf.trim()) onChunk(buf.trim());
+  if (buf.trim()) onLine(buf.trim());
 }
 
-async function streamGemini(hist, onText, retry) {
-  const key = getKey();
+async function streamGemini(hist, onText, retry, forceModel) {
+  const key = getKey('gemini'), model = forceModel || getModel('gemini');
   const contents = hist.map(m => ({ role:m.role === 'assistant' ? 'model' : 'user',
     parts:[{ text:m.text }, ...(m.img ? [{ inlineData:{ mimeType:'image/jpeg', data:m.img } }] : [])] }));
   let r;
   try {
-    r = await fetch(`${API}/models/${encodeURIComponent(S.model)}:streamGenerateContent?alt=sse`, {
-      method:'POST', signal:ctrl.signal,
-      headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key },
+    r = await fetch(`${GAPI}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method:'POST', signal:ctrl.signal, headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key },
       body:JSON.stringify({ systemInstruction:{ parts:[{ text:systemPrompt() }] }, contents, generationConfig:{ temperature:.8, maxOutputTokens:8192 } })
     });
-  } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Internet/network problem ya browser ne request block ki. Connection check karo.'); }
+  } catch (e) { if (e.name === 'AbortError') throw e; throw new Error(netErr('gemini')); }
   if (!r.ok) {
-    let msg = ''; try { msg = (await r.json()).error.message; } catch (e) {}
+    const msg = await errMsg(r);
     if (r.status === 404 && retry) {
-      try { const m = pickModel(await listModels(key)); if (m && m !== S.model) { S.model = m; persist(); return streamGemini(hist, onText, false); } } catch (e) {}
+      try { const m = pickGemini(await listModels('gemini', key)); if (m && m !== model) { S.models.gemini = m; persist(); return streamGemini(hist, onText, false, m); } } catch (e) {}
     }
-    throw new Error(friendlyErr(msg, r.status));
+    throw new Error(friendlyErr(msg, r.status, 'gemini'));
   }
   let full = '';
   await readSSE(r, line => {
     if (!line.startsWith('data:')) return;
     try {
       const j = JSON.parse(line.slice(5));
-      const p = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
-      if (p) { full += p.map(x => x.text || '').join(''); onText(full); }
+      const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+      if (parts) { full += parts.map(x => x.text || '').join(''); onText(full); }
       else if (j.promptFeedback && j.promptFeedback.blockReason) { full += '[Gemini ne block kiya: ' + j.promptFeedback.blockReason + ']'; onText(full); }
     } catch (e) {}
+  });
+}
+
+async function streamOAI(p, hist, onText) {
+  const key = getKey(p), model = getModel(p), base = getBase(p);
+  const messages = [{ role:'system', content:systemPrompt() }, ...hist.map(m => ({ role:m.role,
+    content:(m.img && PROV[p].vision) ? [{ type:'text', text:m.text }, { type:'image_url', image_url:{ url:'data:image/jpeg;base64,' + m.img } }] : m.text }))];
+  const headers = { 'Content-Type':'application/json' }; if (key) headers.Authorization = 'Bearer ' + key;
+  const r = await netFetch(p, base + '/chat/completions', { method:'POST', signal:ctrl.signal, headers, body:JSON.stringify({ model, messages, stream:true }) });
+  if (!r.ok) throw new Error(friendlyErr(await errMsg(r), r.status, p));
+  let full = '';
+  await readSSE(r, line => {
+    if (!line.startsWith('data:')) return;
+    const d = line.slice(5).trim(); if (!d || d === '[DONE]') return;
+    let j; try { j = JSON.parse(d); } catch (e) { return; }
+    if (j.error) throw new Error(friendlyErr(j.error.message || JSON.stringify(j.error), 500, p));
+    const t = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+    if (t) { full += t; onText(full); }
   });
 }
 
 async function streamOllama(hist, onText) {
   const messages = [{ role:'system', content:systemPrompt() }, ...hist.map(m => ({ role:m.role, content:m.text, ...(m.img ? { images:[m.img] } : {}) }))];
   let r;
-  try { r = await fetch(S.ollamaUrl.replace(/\/$/, '') + '/api/chat', { method:'POST', signal:ctrl.signal, body:JSON.stringify({ model:S.ollamaModel, messages, stream:true }) }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Ollama nahi mila. Ollama chalu karo aur OLLAMA_ORIGINS=* set karke restart karo.'); }
-  if (!r.ok) throw new Error('Ollama error ' + r.status + ' (model naam check karo: ' + S.ollamaModel + ')');
+  try { r = await fetch(getBase('ollama') + '/api/chat', { method:'POST', signal:ctrl.signal, body:JSON.stringify({ model:getModel('ollama'), messages, stream:true }) }); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error(netErr('ollama')); }
+  if (!r.ok) throw new Error('Ollama error ' + r.status + ' (model naam check karo: ' + getModel('ollama') + ')');
   let full = '';
   await readSSE(r, line => { if (!line) return; try { full += (JSON.parse(line).message || {}).content || ''; onText(full); } catch (e) {} });
 }
 
+// ---------- settings ----------
 function openModal(html) { $('modal').innerHTML = html; $('bg').style.display = 'flex'; }
 function closeModal() { $('bg').style.display = 'none'; }
 $('bg').onclick = e => { if (e.target.id === 'bg') closeModal(); };
 
 function openSettings() {
   openModal(`<h3 style="margin:0;color:var(--acc)">Settings</h3>
-  <label>Provider</label><select id="sp"><option value="gemini">Gemini (free key, internet)</option><option value="ollama">Ollama (offline, local model)</option></select>
-  <div id="sg">
-    ${clean(API_KEY) ? '<div style="color:var(--ok);font-size:13px">Code me API_KEY set hai, wahi use ho rahi hai. Neeche wali key tab chalegi jab code wali khali ho.</div>' : ''}
-    <label>Gemini API key (poori paste karo, AIza se shuru)</label>
-    <input id="sk" type="password" autocomplete="off" placeholder="AIza..." value="${esc(S.key)}">
-    <label style="margin-top:6px">Model</label><input id="sm" list="ml" value="${esc(S.model)}"><datalist id="ml"></datalist>
-    <button onclick="testKey()" style="margin-top:6px">🔑 Test key</button>
-    <div id="st"></div>
-    <small style="color:var(--mut)">Key: aistudio.google.com/apikey → Create API key (Google login lagta hai, card nahi).</small>
-  </div>
-  <div id="so"><label>Ollama model</label><input id="som" value="${esc(S.ollamaModel)}"><label>Ollama URL</label><input id="sou" value="${esc(S.ollamaUrl)}"></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveSettings()">Save</button></div>`);
-  $('sp').value = S.provider;
-  const tog = () => { $('sg').style.display = $('sp').value === 'gemini' ? 'block' : 'none'; $('so').style.display = $('sp').value === 'ollama' ? 'block' : 'none'; };
-  $('sp').onchange = tog; tog();
+  <label>Provider</label><select id="sp">${Object.keys(PROV).map(k => `<option value="${k}">${PROV[k].name}</option>`).join('')}</select>
+  <div id="sgk"><label>API key</label><input id="sk" type="password" autocomplete="off" placeholder="key paste karo"><div id="skn" style="font-size:12px;color:var(--mut)"></div></div>
+  <div id="sgb"><label>Base URL</label><input id="sb" placeholder="https://.../v1"></div>
+  <label>Model</label><input id="sm" list="ml" placeholder="model naam"><datalist id="ml"></datalist>
+  <button onclick="testKey()">🔑 Test key / models dekho</button>
+  <div id="st"></div>
+  <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
+    <button onclick="resetCode()">↺ Code settings pe wapas</button>
+    <span style="display:flex;gap:8px"><button onclick="closeModal()">Cancel</button><button class="pri" onclick="saveSettings()">Save</button></span>
+  </div>`);
+  $('sp').value = effProv(); $('sp').onchange = fillProv; fillProv();
+}
+function fillProv() {
+  const p = $('sp').value, t = PROV[p].type;
+  $('sgk').style.display = t === 'ollama' ? 'none' : 'block';
+  $('sgb').style.display = (p === 'custom' || p === 'ollama') ? 'block' : 'none';
+  $('sk').value = S.keys[p] || ''; $('sm').value = getModel(p); $('sb').value = (p === 'custom' || p === 'ollama') ? getBase(p) : '';
+  $('skn').innerHTML = ((p === COMPANY && clean(API_KEY)) ? '<span style="color:var(--ok)">Code me API_KEY set hai, wahi use hogi.</span> ' : '') + ((p === COMPANY && String(MODEL || '').trim()) ? '<span style="color:var(--ok)">Code me MODEL set hai, wahi use hoga.</span> ' : '') + (PROV[p].keyUrl ? 'Key: ' + PROV[p].keyUrl : '');
+  $('ml').innerHTML = ''; $('st').textContent = '';
 }
 async function testKey() {
-  const st = $('st'), k = clean($('sk').value) || getKey();
+  const st = $('st'), p = $('sp').value, key = clean($('sk').value) || getKey(p);
+  const keep = S.customBase, keepO = S.ollamaUrl;
+  if (p === 'custom') S.customBase = $('sb').value.trim(); if (p === 'ollama') S.ollamaUrl = $('sb').value.trim();
   st.style.color = 'var(--mut)';
-  if (!k) { st.style.color = 'var(--bad)'; st.textContent = 'Pehle key paste karo.'; return; }
-  if (!keyLooksOk(k)) { st.style.color = 'var(--bad)'; st.textContent = 'Ye Gemini key jaisi nahi lag rahi (AIza se shuru, lambi hoti hai). Dobara poori copy karo.'; return; }
-  st.textContent = 'Check ho raha hai...';
+  const fail = m => { st.style.color = 'var(--bad)'; st.textContent = m; };
   try {
-    const list = await listModels(k);
-    if (!list.length) throw new Error('Is key pe koi Gemini model available nahi.');
-    const cur = $('sm').value.trim();
-    if (!list.includes(cur)) $('sm').value = pickModel(list);
+    if (needsKey(p) && !key) return fail('Pehle key paste karo.');
+    st.textContent = 'Check ho raha hai...';
+    const list = await listModels(p, key);
+    if (!list.length) return fail('Koi model nahi mila.');
     $('ml').innerHTML = list.map(m => `<option value="${esc(m)}">`).join('');
-    st.style.color = 'var(--ok)'; st.textContent = '✓ Key sahi hai. Model: ' + $('sm').value + '. Ab Save dabao.';
-  } catch (e) { st.style.color = 'var(--bad)'; st.textContent = e.message; }
+    const curM = $('sm').value.trim();
+    if (p === 'gemini' && !list.includes(curM)) $('sm').value = pickGemini(list);
+    st.style.color = 'var(--ok)';
+    st.textContent = '✓ Key sahi hai. ' + list.length + ' models mile (Model box pe click karke list dekho).' + (list.includes($('sm').value.trim()) ? ' Model OK.' : ' Dhyan do: "' + $('sm').value.trim() + '" list me nahi hai, list se chuno.');
+  } catch (e) { fail(e.message); }
+  finally { S.customBase = keep; S.ollamaUrl = keepO; }
 }
 function saveSettings() {
-  S.provider = $('sp').value;
-  if ($('sk')) S.key = clean($('sk').value);
-  S.model = ($('sm') && $('sm').value.trim()) || 'gemini-2.5-flash';
-  S.ollamaModel = $('som').value.trim() || 'llama3.1'; S.ollamaUrl = $('sou').value.trim() || 'http://localhost:11434';
-  persist(); closeModal();
+  const p = $('sp').value; curProv = p;
+  S.keys[p] = clean($('sk').value); S.models[p] = $('sm').value.trim();
+  if (p === 'custom') S.customBase = $('sb').value.trim(); if (p === 'ollama') S.ollamaUrl = $('sb').value.trim();
+  persist(); closeModal(); render();
 }
+function resetCode() { curProv = (PROV[COMPANY] ? COMPANY : 'gemini'); S.keys = {}; S.models = {}; S.customBase = ''; S.ollamaUrl = ''; persist(); closeModal(); render(); }
+
 function openMinds() {
   openModal(`<h3 style="margin:0;color:var(--acc)">Minds</h3><small style="color:var(--mut)">Kuch select nahi = poori Council (sab minds).</small>` +
     MINDS.map(m => `<label class="chk"><input type="checkbox" id="mk_${m[0]}" ${S.minds.includes(m[0]) ? 'checked' : ''}><div style="color:var(--txt)">${m[1]}<small>${m[2]}</small></div></label>`).join('') +
@@ -368,11 +481,11 @@ function exportChat() {
   const c = cur(); if (!c || !c.msgs.length) return;
   download('strategist-chat.txt', c.msgs.map(m => (m.role === 'user' ? 'YOU:\n' : 'STRATEGIST:\n') + m.text).join('\n\n---\n\n'), 'text/plain');
 }
-function backupAll() { download('strategist-backup.json', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v), 'application/json'); alert('Backup me tumhari saved API key bhi hoti hai. File kisi ko mat dena.'); }
+function backupAll() { download('strategist-backup.json', JSON.stringify(S, (k, v) => k === 'img' ? undefined : v), 'application/json'); alert('Backup me tumhari saved API keys bhi hoti hain. File kisi ko mat dena.'); }
 function restoreAll(e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.chats)) throw 0; S = Object.assign(defaults(), d); persist(); location.reload(); } catch (x) { alert('Backup file sahi nahi hai.'); } };
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.chats)) throw 0; localStorage.setItem('strat_v1', JSON.stringify(d)); location.reload(); } catch (x) { alert('Backup file sahi nahi hai.'); } };
   r.readAsText(f); e.target.value = '';
 }
 
@@ -384,7 +497,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 
 if (!S.chats.length) newChat(); else if (!cur()) S.cur = S.chats[0].id;
 render();
-if (S.provider === 'gemini' && !getKey()) openSettings();
+{ const p = effProv(); if ((needsKey(p) && !getKey(p)) || !getModel(p) || (p === 'custom' && !getBase(p))) openSettings(); }
 </script>
 </body>
 </html>
